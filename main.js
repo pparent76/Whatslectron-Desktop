@@ -108,8 +108,9 @@ mainWindow.webContents.setWindowOpenHandler(({ url }) => {
           nodeIntegration: false
         }
       });
-
+      childWindow.webContents.setUserAgent(USER_AGENT);
       childWindow.loadURL(url);
+      childWindow.webContents.setUserAgent(USER_AGENT);
       childWindow.show();
       childWindow.maximize();
 
