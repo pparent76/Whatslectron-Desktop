@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, powerMonitor } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, powerMonitor, session, dialog  } = require('electron');
 const path = require('path');
 const { shell } = require('electron');
 
@@ -55,13 +55,39 @@ function createWindow() {
   mainWindow.setTitle('WhatsApp'); // titre visible
   mainWindow.loadURL('https://web.whatsapp.com');
   mainWindow.webContents.setUserAgent(USER_AGENT);
+  
+  session.defaultSession.setPermissionRequestHandler(async (webContents, permission, callback, details) => {
+    // Permissions pour les notifications
+    if (permission === 'notifications') {
+      callback(true); // Toujours autoriser
+      return;
+    }
+
+    // Permissions pour micro et caméra
+    if (permission === 'media') {
+            const result = await dialog.showMessageBox({
+        type: 'question',
+        buttons: ['Autoriser', 'Refuser'],
+        defaultId: 0,
+        cancelId: 1,
+        title: 'Demande de permission',
+        message: `Le site ${details.requestingUrl} souhaite utiliser la permission "${permission}".`
+      });
+
+      // Autoriser si l'utilisateur a cliqué sur "Autoriser"
+      callback(result.response === 0);
+      return;
+    }
+
+    // Autres permissions : refuser par défaut
+    callback(false);
+  });
 
   // Chargement en arrière-plan
   mainWindow.once('ready-to-show', () => {
     mainWindow.hide();
   });
 
-  // Empêche la fermeture réelle
   mainWindow.on('close', (event) => {
     if (!isQuitting) {
       event.preventDefault();
@@ -97,24 +123,7 @@ mainWindow.webContents.setWindowOpenHandler(({ url }) => {
       parsedUrl.hostname.endsWith('.whatsapp.com');
 
     if (isWhatsAppDomain) {
-
-      // Nouvelle fenêtre avec la MÊME session
-      const childWindow = new BrowserWindow({
-        width: 1000,
-        height: 800,
-        webPreferences: {
-          session: mainWindow.webContents.session, // partage cookies
-          contextIsolation: true,
-          nodeIntegration: false
-        }
-      });
-      childWindow.webContents.setUserAgent(USER_AGENT);
-      childWindow.loadURL(url);
-      childWindow.webContents.setUserAgent(USER_AGENT);
-      childWindow.show();
-      childWindow.maximize();
-
-      return { action: 'deny' };
+      return { action: 'allow' };
     }
 
     // Sinon → ouvrir en externe
